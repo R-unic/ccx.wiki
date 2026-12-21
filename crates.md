@@ -21,7 +21,7 @@ comment at the top of each source file, so to change a line here, change the doc
 | [`ccx-md`](#ccx-md) | `crates/ccx-md` | - |
 | [`ccx-proc`](#ccx-proc) | `crates/ccx-proc` | - |
 | [`ccx-proto`](#ccx-proto) | `crates/ccx-proto` | - |
-| [`ccx-session`](#ccx-session) | `crates/ccx-session` | `ccx-checkpoint`, `ccx-log`, `ccx-md`, `ccx-proc`, `ccx-proto`, `ccx-usage`, `ccx-workflow` |
+| [`ccx-session`](#ccx-session) | `crates/ccx-session` | `ccx-checkpoint`, `ccx-git`, `ccx-log`, `ccx-md`, `ccx-proc`, `ccx-proto`, `ccx-usage`, `ccx-workflow` |
 | [`ccx-term`](#ccx-term) | `crates/ccx-term` | `ccx-proc` |
 | [`ccx-tray`](#ccx-tray) | `crates/ccx-tray` | - |
 | [`ccx-usage`](#ccx-usage) | `crates/ccx-usage` | - |
@@ -77,6 +77,7 @@ _No crate doc comment._
 | `local_models` | Models installed in a local Ollama (`GET /api/tags`), for the model picker's "Local" group. |
 | `md_view` | Markdown block model -> GPUI elements. Only rows that are on screen are ever rendered (the list is virtualized). |
 | `menu` | Pure logic for the composer's `/` command menu and `@` file mentions: trigger detection, fuzzy ranking, applying a choice, and a bounded, gitignore-aware project file index (built on a background thread by the caller). |
+| `mermaid` | Mermaid fences -> pictures: the diagram source is laid out to SVG in pure Rust, coloured from the ccx theme, and rasterized on a worker thread so opening a session never waits on it. |
 | `new_session` | M7: start a new session from a Remote Control session, without spending tokens in the parent. |
 | `no_folder` | "No folder" sessions: chat with Claude without a project, in an empty folder ccx owns (`%APPDATA%\ccx\chat`). |
 | `paste_filter` | Clean text pasted into the composer: strip terminal escape codes and carriage-return progress redraws, and mask well-known secret shapes (API keys, tokens, private keys, `NAME_SECRET=value` lines). Pure and deterministic, no I/O. Applied at paste time (`Composer::paste`) so the user sees exactly what will be sent; typed text is never touched. |
@@ -166,7 +167,7 @@ Git awareness for ccx (X2): parse `git status --porcelain=v2 -z --branch`, run a
 | Module | Purpose |
 |---|---|
 | `auto_merge` | Merge a session worktree's branch back into the main checkout once its work is committed. |
-| `draft` | "Draft with Claude" for a commit message (X2b): one small `claude -p` run with no tools and no saved session, fed only the diff of the selected files. The result is shown in the confirmation box for the user to edit; nothing is committed by this. Costs a few thousand tokens at most (the diff is capped), on a small model. |
+| `draft` | "Draft with Claude" or "Draft with ChatGPT" for a commit message (X2b): one short run of the session's own agent with no tools and no saved session, fed only the diff of the selected files. The result is shown in the confirmation box for the user to edit; nothing is committed by this. Costs a few thousand tokens at most (the diff is capped). |
 | `head` | The commit a folder's checkout is at, read straight from `.git` (no process is spawned), so the app can notice a new commit cheaply after each turn. Handles plain repos, linked worktrees (`.git` is a file) and packed refs. |
 | `parse` | `git status --porcelain=v2 -z --branch` parser. With `-z`, entries are NUL separated; a rename entry (`2`) is followed by one extra NUL-separated field holding the original path. Header lines (`# branch.*`) are NUL separated too. |
 | `tests` | _undocumented_ |
@@ -211,14 +212,16 @@ Tiny dependency-free file logger.
 
 `crates/ccx-md`
 
-Incremental markdown for the transcript: block model, parser, streaming accumulator, worker-thread highlighting.
+Incremental markdown for the transcript: block model, parser, streaming accumulator, worker-thread highlighting, HTML-to-markdown for previews.
 
 | Module | Purpose |
 |---|---|
 | `block` | UI-agnostic markdown block model. No GPUI types here, so it is cheap to test. |
 | `hl` | Syntax highlighting on a worker thread. |
+| `html` | HTML -> markdown for the preview of embedded HTML: a small tag walker for the common document tags, with no scripts, styles, images or network, so the result is shown by the ordinary markdown view. |
 | `incremental` | Streaming markdown: finished blocks are parsed once and never touched again; only the open tail is re-parsed. |
 | `parse` | pulldown-cmark events -> [`Block`]s. |
+| `rich` | Parsers for the transcript's "pretty" fences (`stats`, `chips`), callout quotes (`> [!NOTE]`) and source-pill links. Pure text in, plain data out, so the UI only draws and every rule is tested here. |
 
 ## ccx-proc
 
